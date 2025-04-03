@@ -293,7 +293,7 @@ Response
 
 Key | Type | Description
 -- | -- | --
-orderId | Long | 사용자 ID
+orderId | Long |주문 ID
 
 [응답 정보]
 
