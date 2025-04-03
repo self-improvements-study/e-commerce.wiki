@@ -68,7 +68,7 @@ Response
 [요청 정보]
 
 - HTTP Method: GET
-- URL: /api/v1/points/history/{userId}
+- URL: /api/v1/points/histories/{userId}
 - Path Variable
 
 Key | Type | Description
@@ -88,13 +88,13 @@ Response
       "pointHistoryId": 1,
       "type": "CHARGE",
       "amount": 10000,
-      "date": "2024-04-02T10:15:30"
+      "transactionDate": "2024-04-02T10:15:30"
     },
     {
       "pointHistoryId": 2,
       "type": "USE",
-      "amount": -5000,
-      "date": "2024-04-03T12:30:45"
+      "amount": 5000,
+      "transactionDate": "2024-04-03T12:30:45"
     }
   ]
 }
@@ -126,9 +126,20 @@ Response
   "message": "성공",
   "data": {
     "productId": 1,
-    "name": "노트북",
-    "price": 1200000,
-    "stock": 10
+    "name": "운동화",
+    "price": 99000,
+    "options": [
+      {
+        "optionId": 101,
+        "size": "260mm",
+        "color": "화이트"
+      },
+      {
+        "optionId": 102,
+        "size": "270mm",
+        "color": "블랙"
+      }
+    ]
   }
 }
 ```
@@ -175,15 +186,21 @@ Response
 [요청 정보]
 
 - HTTP Method: POST
-- URL: /api/v1/orders
+- URL: /api/v1/orders/{userId}
+- Path Variable
+
+| Key    | Type | Description |
+|--------|------|--------------|
+| userId | Long | 사용자 ID    |
+
 - Request Body
 
-Key | Type | Description
--- | -- | --
-userId | Long | 사용자 ID
-productId | Long | 상품 ID
-quantity | int | 주문 수량
-
+| Key        | Type   | Description |
+|------------|--------|-------------|
+| orderItems | Array  | 주문할 상품 옵션 리스트 |
+| ↳ optionId | Long   | 상품 옵션 ID |
+| ↳ quantity | int    | 주문 수량 |
+| ↳ couponId | Long?  | (선택) 적용할 쿠폰 ID |
 [응답 정보]
 
 Response
@@ -194,6 +211,7 @@ Response
   "message": "성공",
   "data": {
     "orderId": 12345,
+    "totalAmount": 50000,
     "status": "CONFIRMED"
   }
 }
@@ -225,9 +243,26 @@ Response
   "data": [
     {
       "orderId": 12345,
-      "productId": 1,
-      "quantity": 2,
-      "status": "DELIVERED"
+      "status": "DELIVERED",
+      "totalAmount": 30000,
+      "orderItems": [
+        {
+          "optionId": 101,
+          "productName": "스니커즈",
+          "size": "270mm",
+          "color": "화이트",
+          "quantity": 2,
+          "price": 20000,
+        },
+        {
+          "optionId": 205,
+          "productName": "러닝화",
+          "size": "280mm",
+          "color": "블랙",
+          "quantity": 1,
+          "price": 10000,
+        }
+      ]
     }
   ]
 }
@@ -248,7 +283,6 @@ Response
 Key | Type | Description
 -- | -- | --
 orderId | Long | 주문 ID
-amount | Long | 결제 금액
 
 [응답 정보]
 
@@ -257,7 +291,7 @@ Response
 ```
 {
   "code": 200,
-  "message": "결제 성공",
+  "message": "성공",
   "data": {
     "paymentId": 98765,
     "status": "PAID"
@@ -280,7 +314,7 @@ Response
 Key | Type | Description
 -- | -- | --
 userId | Long | 사용자 ID
-couponCode | String | 쿠폰 코드
+couponId | Long | 쿠폰 ID
 
 [응답 정보]
 
