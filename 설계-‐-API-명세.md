@@ -279,6 +279,63 @@ Response
 }
 ```
 ---
+
+### 3-2 주문 상세 내역 조회
+
+[개요]  
+설명: 사용자의 주문 상세 내역을 조회
+
+[요청 정보]
+
+- HTTP Method: GET
+- URL: /api/v1/orders/{orderId}
+- Path Variable
+
+Key | Type | Description
+-- | -- | --
+orderId | Long | 사용자 ID
+
+[응답 정보]
+
+Response
+
+```
+{
+  "code": 200,
+  "message": "성공",
+  "data": {
+    "orderId": 12345,
+    "status": "SUCCESS",
+    "totalAmount": 30000,
+    "orderItems": [
+      {
+        "optionId": 101,
+        "productName": "스니커즈",
+        "size": "270mm",
+        "color": "화이트",
+        "quantity": 2,
+        "price": 20000
+      },
+      {
+        "optionId": 205,
+        "productName": "러닝화",
+        "size": "280mm",
+        "color": "블랙",
+        "quantity": 1,
+        "price": 10000
+      }
+    ],
+    "payment": {
+      "paymentId": 123,
+      "orderId": 12345,
+      "amount": 30000,
+      "paymentDate": "2024-04-03T12:30:45"
+    }
+  }
+}
+```
+
+---
 ## 4. 결제
 ### 4-1 주문 결제
 
