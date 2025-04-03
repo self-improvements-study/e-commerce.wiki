@@ -132,12 +132,14 @@ Response
       {
         "optionId": 101,
         "size": "260mm",
-        "color": "화이트"
+        "color": "화이트",
+        "stock": 13
       },
       {
         "optionId": 102,
         "size": "270mm",
-        "color": "블랙"
+        "color": "블랙",
+        "stock": 23
       }
     ]
   }
@@ -165,13 +167,11 @@ Response
   "data": [
     {
       "productId": 1,
-      "name": "스마트폰",
-      "soldCount": 150
+      "name": "스마트폰"
     },
     {
       "productId": 2,
-      "name": "태블릿",
-      "soldCount": 120
+      "name": "태블릿"
     }
   ]
 }
@@ -195,12 +195,23 @@ Response
 
 - Request Body
 
-| Key        | Type   | Description |
-|------------|--------|-------------|
-| orderItems | Array  | 주문할 상품 옵션 리스트 |
-| ↳ optionId | Long   | 상품 옵션 ID |
-| ↳ quantity | int    | 주문 수량 |
-| ↳ couponId | Long?  | (선택) 적용할 쿠폰 ID |
+```json
+{
+  "orderItems": [
+    {
+      "optionId": 1,
+      "quantity": 2,
+      "userCouponId": 1001
+    },
+    {
+      "optionId": 2,
+      "quantity": 1,
+      "userCouponId": null
+    }
+  ]
+}
+```
+
 [응답 정보]
 
 Response
@@ -212,7 +223,7 @@ Response
   "data": {
     "orderId": 12345,
     "totalAmount": 50000,
-    "status": "CONFIRMED"
+    "status": "PAYMENT_WAITING"
   }
 }
 ```
@@ -243,7 +254,7 @@ Response
   "data": [
     {
       "orderId": 12345,
-      "status": "DELIVERED",
+      "status": "SUCCESS",
       "totalAmount": 30000,
       "orderItems": [
         {
@@ -293,8 +304,10 @@ Response
   "code": 200,
   "message": "성공",
   "data": {
+    "orderId": 1234,
     "paymentId": 98765,
-    "status": "PAID"
+    "amount": 30000,
+    "paymentDate": "2024-04-03T12:30:45",
   }
 }
 ```
@@ -323,7 +336,15 @@ Response
 ```
 {
   "code": 200,
-  "message": "쿠폰 발급 성공"
+  "message": "성공",
+  "data": {
+    "userCouponId": 23,
+    "couponId": 36,
+    "couponName": "선착순 쿠폰",
+    "discount": 3000,
+    "startedDate": "2024-04-03T12:30:45",
+    "endedDate": "2024-04-09T12:30:45"
+  }
 }
 ```
 ---
@@ -352,11 +373,13 @@ Response
   "message": "성공",
   "data": [
     {
-      "couponId": 1,
-      "couponCode": "DISCOUNT10",
-      "status": "ACTIVE"
+      "userCouponId": 23,
+      "couponId": 36,
+      "couponName": "선착순 쿠폰",
+      "discount": 3000,
+      "startedDate": "2024-04-03T12:30:45",
+      "endedDate": "2024-04-09T12:30:45"
     }
   ]
-}
 }
 ```
