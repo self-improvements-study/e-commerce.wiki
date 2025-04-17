@@ -146,12 +146,85 @@ SELECT * FROM payment WHERE order_id = ?;
 - 이유: order_id 컬럼에 인덱스가 없다면, 테이블이 커질수록 성능이 저하될 수 있습니다. order_id를 자주 사용하는 조회 조건이라면, 인덱스를 추가하는 것이 좋습니다.
 - 최적화 방향: order_id에 대한 인덱스 추가: payment 테이블의 order_id 컬럼에 인덱스를 추가하여 조회 성능을 개선할 수 있습니다.
 
+# 3. 인덱스 추가 및 성능 개선
 
+## 3-1 유저 쿠폰 목록 조회 성능 개선
+### 테스트 환경
+- 데이터량: 약 30,000건<br>
+- 기존 성능: 225ms<br>
+- 개선 후 성능: 185ms (약 17.8% 성능 향상)<br>
+### 성능 개선 사항
+기존 쿼리에서는 user_id 컬럼에 인덱스가 없었기 때문에, user_coupon 테이블에서 user_id를 조건으로 조회할 때 성능이 저하되었습니다. <br>
+이를 개선하기 위해, user_id 컬럼에 인덱스를 추가하여 조회 성능을 최적화했습니다.
+```java
+@Table(name = "user_coupon",
+        indexes = {
+                @Index(name = "idx_user_coupon_user_id", columnList = "user_id")
+        }
+)
+```
+## 3-2 주문 내역 조회 성능 개선
+### 테스트 환경
+- 기존 성능: 1s 340ms
+- 개선 후 성능: 187ms (약 44.8% 성능 향상)
+### 성능 개선 사항
+기존 쿼리에서는 order_id와 option_id 컬럼에 대한 인덱스가 없었기 때문에, order_item 테이블에서 이들 컬럼을 조건으로 조회할 때 성능이 저하되었습니다. <br>
+이를 개선하기 위해 order_id와 option_id 컬럼에 각각 인덱스를 추가하여 조회 성능을 최적화했습니다.
+```java
+@Table(name = "user_coupon",
+        indexes = {
+                @Index(name = "idx_user_coupon_user_id", columnList = "user_id")
+        }
+)
+```
 
+## 3-2 인기 상품 조회 성능 개선
+### 테스트 환경
+- 주문 테이블: 약 100만 건
+- 주문 아이템 테이블: 약 300만 건
+- 날짜 조건: 30일 이전의 주문 데이터
+- 기존 성능: 1s 340ms
+- 개선 후 성능: 187ms (약 44.8% 성능 향상)
 
+### 성능 개선 사항
+기존 쿼리에서는 order_item 테이블에서 order_id와 option_id 컬럼을 조건으로 조회할 때 인덱스가 없어 성능이 저하되었습니다. 이를 개선하기 위해 각 컬럼에 인덱스를 추가하여 조회 성능을 최적화했습니다.
 
+인덱스 추가 내용 - order_id와 option_id 컬럼에 인덱스를 추가하여 조회 성능을 개선했습니다.
+```java
+@Table(name = "order_item",
+        indexes = {
+                @Index(name = "idx_order_item_order_id", columnList = "order_id"),
+                @Index(name = "idx_order_item_option_id", columnList = "option_id"),
+        }
+)
+```
 
+인덱스 추가 내용 - order_id와 option_id 컬럼에 인덱스를 추가하여 조회 성능을 개선했습니다.
+```java
+@Table(name = "order_item",
+        indexes = {
+                @Index(name = "idx_order_item_order_id", columnList = "order_id"),
+                @Index(name = "idx_order_item_option_id", columnList = "option_id"),
+        }
+)
+```
 
+인덱스 추가 내용 - orderDate와 status 컬럼에 인덱스를 추가하여 주문 날짜와 상태를 기준으로 쿼리 성능을 개선했습니다.
+```java
+@Table(name = "orders",
+indexes = {
+        @Index(name = "idx_orders_orderDate", columnList = "orderDate"),
+        @Index(name = "idx_orders_status", columnList = "status"),
+})
+```
+인덱스 추가 내용 - product_id 컬럼에 인덱스를 추가하여 상품 옵션을 조회할 때 성능을 최적화했습니다.
+```java
+@Table(name = "product_option",
+        indexes = {
+                @Index(name = "idx_product_option_product_id", columnList = "product_id")
+        }
+)
+```
 
 
 
