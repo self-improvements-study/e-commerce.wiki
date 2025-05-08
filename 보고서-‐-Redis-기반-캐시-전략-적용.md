@@ -78,7 +78,24 @@
 
 ---
 ```java
-public class {
+@Service
+public class ProductService {
+    // 인기 상품 조회
+    @Cacheable(
+            cacheNames = CACHE_NAME,
+            key = "#daysAgo.toString().replace('-', '')",
+            unless = "#result == null or #result.list == null or #result.list.empty"
+    )
+    @Transactional(readOnly = true)
+    public ProductInfo.ProductSalesData getTopSellingProducts(LocalDate daysAgo, long limit) {
+        List<ProductInfo.TopSelling> topSellings = productRepository.findTopSellingProducts(daysAgo, limit).stream()
+                .map(ProductQuery.TopSelling::to)
+                .toList();
+
+        return ProductInfo.ProductSalesData.builder()
+                .list(topSellings)
+                .build();
+    }
 }
 ```
 - 단점 : Read-Through 전략의 단점은 주로 캐시 스탬피드(Cache Stampede)와 관련이 있습니다. 캐시 미스가 발생하면 여러 사용자 요청이 동시에 DB로 몰려 DB 부하와 성능 저하를 초래할 수 있습니다. 또한, 캐시 갱신 시 데이터 일관성 문제가 발생할 수 있습니다.
