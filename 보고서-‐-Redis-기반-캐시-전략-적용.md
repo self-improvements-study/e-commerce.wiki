@@ -114,7 +114,36 @@ public class ProductService {
 
 --- 
 ```java
-public class {
+@Component
+public class ProductScheduler {
+
+    private final ProductService productService;
+
+    @Scheduled(cron = "0 30 23 * * *") // 매일 23:30 실행
+    public void refreshTopSellingProductsCache() {
+        LocalDate daysAgo = LocalDate.now().minusDays(3);
+        long limit = 5;
+
+        productService.refreshTopSellingProductsCache(daysAgo, limit);
+    }
+
+}
+```
+```java
+@Service
+public class ProductService {
+
+    @CachePut(
+            cacheNames = CACHE_NAME,
+            key = "#daysAgo.toString().replace('-', '')"
+    )
+    public ProductInfo.ProductSalesData refreshTopSellingProductsCache(LocalDate daysAgo, long limit) {
+
+        return new ProductInfo.ProductSalesData(productRepository.findTopSellingProducts(daysAgo, limit).stream()
+                .map(ProductQuery.TopSelling::to)
+                .toList());
+    }
+
 }
 ```
 사용 이유
