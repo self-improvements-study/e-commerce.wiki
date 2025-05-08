@@ -39,8 +39,12 @@
 
 - 캐시 시스템을 사용함으로써, 사용자가 상품 목록을 요청할 때 데이터베이스 부하를 줄이고, 캐시된 데이터를 이용하여 훨씬 빠르게 응답할 수 있습니다.
 
-### 3-3 캐시 전략 분석
-#### 3-3-1 Read Through 전략
+# 4. ✅ 해결 방안
+
+### 4-1 Redis 캐시 적용
+#### 4-1-1 Read Through 전략
+
+---
 
 - Cache Hit 의 경우
 
@@ -53,6 +57,8 @@
 3. Redis에 데이터가 있으면 캐시에서 바로 사용자에게 반환합니다.
 
 4. 사용자에게 조회된 데이터를 반환합니다.
+
+---
 
 - Cache Miss 의 경우
 
@@ -70,7 +76,29 @@
 
 6. 다음 요청에 대해 Redis에서 바로 캐시 데이터를 조회합니다.
 
-#### 3-3-2 Write Through 전략
+---
+```java
+public class {
+}
+```
+- 단점 : Read-Through 전략의 단점은 주로 캐시 스탬피드(Cache Stampede)와 관련이 있습니다. 캐시 미스가 발생하면 여러 사용자 요청이 동시에 DB로 몰려 DB 부하와 성능 저하를 초래할 수 있습니다. 또한, 캐시 갱신 시 데이터 일관성 문제나 캐시 메모리 오버헤드가 발생할 수 있습니다.
+
+---
+
+#### 4-1-2 Write Through 전략
+
+![image](https://github.com/user-attachments/assets/48432ac0-d670-4585-b6d6-5e4c1e5b48e9)
+
+1. 스케줄러가 주기적으로 실행되어 데이터를 갱신합니다.
+
+2. DB에서 데이터를 조회하거나 업데이트합니다.
+
+3. Redis 캐시를 갱신하여, DB와 캐시가 동기화됩니다.
+
+```java
+public class {
+}
+```
 
 
 #### 3-3-2 캐시 전략 적용 이유
@@ -95,74 +123,19 @@ Redis에 데이터 넣는 방식:
 
 시스템 성능 최적화: 캐시 전략을 통해 서버의 부하를 줄이고, 시스템의 전반적인 성능을 최적화할 수 있습니다. 캐시된 데이터를 활용함으로써, 데이터베이스와의 통신 비용을 절감할 수 있습니다.
 
-# 4. ✅ 해결 방안
-4-1 Redis 캐시 적용
-4-1-1 캐시 키 설계
-인기 상품 목록 캐시: 인기 상품 데이터를 Redis에 저장할 때, 고유한 키를 사용하여 저장합니다. 예를 들어, "topSelling:3daysAgo:limit5"와 같은 형식으로 캐시 키를 설계하여, 인기 상품 데이터를 빠르게 조회할 수 있게 합니다.
+# 5. ⚠️ 한계점 및 고민
+### 5-1 캐시 일관성 문제
+- 캐시와 데이터베이스의 데이터가 일치하지 않을 수 있는 문제가 발생할 수 있습니다. 이를 해결하기 위해 캐시 무효화 전략이나 캐시 갱신 정책을 명확히 정의해야 합니다.
 
-예시 키: "topSelling:{daysAgo}:{limit}"
+### 5-2 Redis 장애 시 대비책
+- Redis 장애나 연결 문제가 발생하면 캐시된 데이터를 사용할 수 없게 되므로, 캐시 장애에 대비해 적절한 fallback 전략을 마련해야 합니다. 예를 들어, Redis가 다운될 경우 데이터베이스에서 직접 조회하는 방식으로 fallback할 수 있습니다.
 
-4-1-2 캐시 갱신 전략
-스케줄러를 통한 캐시 갱신: 일정 시간 간격(예: 매일 23:30분)에 스케줄러를 사용하여 캐시 데이터를 갱신합니다. 이때 캐시 TTL을 설정하여 자동으로 캐시가 만료되고, 새 데이터를 캐시하도록 합니다.
+# 6. 🏁 결론
+- Redis 캐시를 활용하여 인기 상품 조회 성능을 최적화하고, 데이터베이스의 부하를 줄일 수 있었습니다.
 
-예시: 매일 23:30분에 3일 내 가장 많이 팔린 상품들을 계산하여 캐시하고, 사용자에게는 캐시된 데이터를 제공합니다.
+- 캐시 갱신 및 TTL 설정을 통해, 최신 데이터를 사용자에게 제공하면서도 성능을 크게 향상시킬 수 있었습니다.
 
-TTL 설정: 25시간의 TTL을 설정하여, 1일 단위로 캐시 데이터를 새로 고침할 수 있도록 합니다.
-
-4-1-3 캐시 만료 및 갱신 처리
-TTL: 인기 상품 목록에 대해 TTL을 24시간으로 설정하고, 24시간이 지나면 캐시가 자동으로 만료되어 새 데이터를 캐시합니다. 이는 일정 시간마다 캐시를 갱신하는 전략을 통해, 최신의 데이터를 제공하면서도 데이터베이스 부하를 줄입니다.
-
-4-2 Redis 캐시를 통한 데이터 조회 최적화
-4-2-1 인기 상품 조회 캐시 적용
-캐시 조회: 먼저 Redis 캐시에서 데이터를 조회하고, 캐시된 데이터가 없으면 데이터베이스에서 조회하여 Redis에 캐시합니다.
-
-java
-복사
-@Transactional(readOnly = true)
-public List<ProductInfo.TopSelling> getTopSellingProducts(LocalDateTime daysAgo, long limit) {
-    String cacheKey = String.format("topSelling:%s:%d", daysAgo, limit);
-    
-    // 캐시에서 먼저 조회
-    List<ProductInfo.TopSelling> cachedResult = redisTemplate.opsForList().range(cacheKey, 0, -1);
-    if (cachedResult != null && !cachedResult.isEmpty()) {
-        return cachedResult;
-    }
-    
-    // 캐시가 없으면 DB에서 조회
-    List<ProductInfo.TopSelling> result = productRepository.findTopSellingProducts(daysAgo, limit).stream()
-            .map(ProductQuery.TopSelling::to)
-            .toList();
-    
-    // 조회된 결과 캐시 저장
-    redisTemplate.opsForList().rightPushAll(cacheKey, result);
-    return result;
-}
-4-2-2 캐시 만료 및 갱신 처리
-캐시 갱신: 스케줄러를 통해 매일 정해진 시간에 인기 상품 목록을 새로 계산하고, 해당 결과를 Redis 캐시에 갱신합니다. 이를 통해 캐시의 데이터를 최신 상태로 유지하면서 성능을 최적화할 수 있습니다.
-
-java
-복사
-@Scheduled(cron = "0 30 23 * * *")
-public void updateTopSellingCache() {
-    LocalDateTime daysAgo = LocalDateTime.now().minusDays(3);
-    List<ProductInfo.TopSelling> topSellingProducts = getTopSellingProducts(daysAgo, 5);
-    String cacheKey = String.format("topSelling:%s:%d", daysAgo, 5);
-    
-    redisTemplate.opsForList().rightPushAll(cacheKey, topSellingProducts);
-}
-5. ⚠️ 한계점 및 고민
-5-1 캐시 일관성 문제
-캐시와 데이터베이스의 데이터가 일치하지 않을 수 있는 문제가 발생할 수 있습니다. 이를 해결하기 위해 캐시 무효화 전략이나 캐시 갱신 정책을 명확히 정의해야 합니다.
-
-5-2 Redis 장애 시 대비책
-Redis 장애나 연결 문제가 발생하면 캐시된 데이터를 사용할 수 없게 되므로, 캐시 장애에 대비해 적절한 fallback 전략을 마련해야 합니다. 예를 들어, Redis가 다운될 경우 데이터베이스에서 직접 조회하는 방식으로 fallback할 수 있습니다.
-
-6. 🏁 결론
-Redis 캐시를 활용하여 인기 상품 조회 성능을 최적화하고, 데이터베이스의 부하를 줄일 수 있었습니다.
-
-캐시 갱신 및 TTL 설정을 통해, 최신 데이터를 사용자에게 제공하면서도 성능을 크게 향상시킬 수 있었습니다.
-
-향후 캐시 일관성 문제를 해결하기 위한 정책과 Redis 장애 대비책을 추가로 고민할 필요가 있습니다.
+- 향후 캐시 일관성 문제를 해결하기 위한 정책과 Redis 장애 대비책을 추가로 고민할 필요가 있습니다.
 
 
 
