@@ -104,8 +104,6 @@
 ```java
 public enum OrderEventFlow {
 
-    ;
-
     @Getter
     @RequiredArgsConstructor
     public enum Create implements EventFlow {
