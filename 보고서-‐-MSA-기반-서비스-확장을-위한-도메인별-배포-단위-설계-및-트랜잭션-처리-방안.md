@@ -97,7 +97,9 @@
 
 - 현재 주문 요청 상황에서는 트랜잭션 흐름을 명확하게 제어하는 것이 중요하므로, 오케스트레이션 패턴이 더 적합하다고 판단했습니다. 그러나 파사드를 완전히 제거하는 부분에 있어서는 Choreography 패턴이 더 적합해 보였고, 각 서비스가 독립적으로 이벤트를 처리하면서 서비스 간의 결합도를 줄이는 방식이 더 유리하다고 생각하여 Choreography 패턴으로 설계를 진행했습니다.
 
-- 현재 설계에서는 Choreography 패턴을 사용하여 쿠폰 사용과 재고 차감을 비동기로 병렬 처리하고 있습니다. 실패 시 보상 트랜잭션을 처리하기 위해 이벤트 플로우를 설계하여 레디스에 상태를 저장하고 있습니다. 이를 통해 비동기 처리의 순서와 상태를 추적하며, 실패 시 적절한 보상 트랜잭션을 실행할 수 있도록 보완하였습니다.
+![image](https://github.com/user-attachments/assets/349ee243-7231-49f2-8154-b0d07b4d1e61)
+
+- (1) 현재 설계에서는 Choreography 패턴을 사용하여 쿠폰 사용과 재고 차감을 비동기로 병렬 처리하고 있습니다. 실패 시 보상 트랜잭션을 처리하기 위해 이벤트 플로우를 설계하여 레디스에 상태를 저장하고 있습니다. 이를 통해 비동기 처리의 순서와 상태를 추적하며, 실패 시 적절한 보상 트랜잭션을 실행할 수 있도록 보완하였습니다.
 
 ```java
 public enum OrderEventFlow {
@@ -157,6 +159,7 @@ public enum EventFlowState {
 
 }
 ```
+- (2) 주문 요청 이벤트를 발행합니다.
 
 ```java
 @Component
@@ -214,7 +217,7 @@ public class ProductEventListener {
     }
 }
 ```
-- 주문 상태 변경
+- (3) 쿠폰 사용, 재고 차감 이벤트를 발행하면 주문 상태 변경 컨슈머가 진행됩니다.<br>AFTER_COMPLETION으로 설정한 이유는 실패든 성공이든 멱등성을 보장하기 위해 해당 컨슈머를 진행하여 데이터의 일관성과 중복 처리를 보장합니다. 이렇게 함으로써, 이벤트가 여러 번 처리 되더라도 시스템의 상태 변화가 일관되게 유지되며, 트랜잭션 처리 후 최종 상태가 동일하게 보장됩니다.<br>그 후에 쿠폰 사용, 재고 차감이 모두 성공했다는 검증을 통과 해야 주문 완료가 진행 됩니다.
 
 ```java
 @Component
@@ -225,16 +228,39 @@ public class OrderEventListener {
     private final OrderService orderService;
 
     @Async
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMPLETION)
     public void changeOrderStatusAsCreated(CouponUseEvent.Success event) {
         eventFlowManager.save(event.getEventFlowKey(), OrderEventFlow.Create.COUPON_APPLIED, EventFlowState.SUCCESS);
 
         orderService.waitForPayment(event.getOrderId());
     }
 }
+
+    @Transactional
+    public void waitForPayment(long orderId) {
+        String eventFlowKey = "OrderCreatedEvent:%s".formatted(orderId);
+        Map<OrderEventFlow.Create, EventFlowState> stateMap = eventFlowManager.getAllStates(eventFlowKey, OrderEventFlow.Create::from);
+
+        // 쿠폰 사용, 재고 차감 모두 성공시 다음 스텝 진행
+        if (
+                Objects.equals(stateMap.get(OrderEventFlow.Create.COUPON_APPLIED), EventFlowState.SUCCESS)
+                        && Objects.equals(stateMap.get(OrderEventFlow.Create.STOCK_DECREASED), EventFlowState.SUCCESS)
+        ) {
+            Order order = orderRepository.findOrderById(orderId)
+                    .orElseThrow(() -> new BusinessException(BusinessError.ORDER_NOT_FOUND));
+
+            order.waitForPayment();
+
+            orderRepository.saveOrder(order);
+            orderEventPublisher.publish(OrderPaymentWaitedEvent.Success.from(eventFlowKey, orderId));
+        }
+
+
+    }
+
 ```
 
-- 주문 완료 컨슈머
+- (4) 주문 완료 컨슈머 진행 하여 이벤트 플로우 마지막 상태 저장하고 종료 합니다.
 
 ```java
 @Component
@@ -252,15 +278,17 @@ public class OrderEventListener {
 }
 ```
 
-```java
-```
-
-```java
-```
-
-
-
 # 5. ⚠️ 한계점 및 고민
-# 6. 🏁 결론
+#### 5-1 보상 트랜잭션의 안정성
+- 쿠폰 사용이나 재고 차감과 같은 트랜잭션에서 실패했을 때, 이를 보상하는 트랜잭션이 성공적으로 이루어지지 않으면 데이터 일관성에 문제가 발생할 수 있습니다. 이를 해결하기 위해 보상 트랜잭션의 정확성과 신뢰성을 높이는 방법에 대한 지속적인 개선이 필요합니다.
 
+#### 5-2 이벤트 중복 처리
+- 비동기 이벤트 시스템에서는 이벤트가 여러 번 처리되는 상황이 발생할 수 있습니다. 이를 처리하기 위해 멱등성(중복 처리 방지) 보장이 필요하며, 이벤트 플로우를 통해 상태를 추적하고 있지만, 이를 어떻게 효율적으로 관리 할지에 대한 고민이 필요합니다.
+
+# 6. 🏁 결론
+- 이번 설계를 통해 이벤트 기반 시스템과 비동기 처리를 사용하여 주문 처리 과정에서 발생할 수 있는 트랜잭션을 관리하는 방법을 개선했습니다. Choreography 패턴을 적용하여 서비스 간의 독립성을 유지하며, 이벤트 플로우를 통해 상태 추적 및 보상 트랜잭션을 적절하게 처리할 수 있게 되었습니다. 또한, AFTER_COMPLETION으로 설정된 주문 상태 변경을 통해 멱등성을 보장하고, 데이터의 일관성을 유지하며, 이벤트가 여러 번 처리되더라도 시스템의 상태 변화가 일관되게 유지되도록 했습니다.
+
+- 복잡한 보상 트랜잭션 관리와 서비스 간 의존성 문제, 보상 트랜잭션의 안정성 등에 대한 고민은 여전히 남아있습니다. 향후에는 보상 트랜잭션을 더욱 안정적으로 처리할 수 있는 방법과 서비스 간 이벤트 처리 순서를 보장하는 방법을 추가적으로 개선해야 할 필요가 있습니다.
+
+- 이 과정에서 Kafka와 같은 메시징 시스템을 적용하면 더 나은 방향으로 설계를 개선할 수 있을 것 같습니다. Kafka를 사용하면 이벤트 처리 순서를 보장하고, 서비스 간 메시지 전송의 안정성을 높일 수 있다고 생각합니다. 특히, 비동기 처리에서 발생할 수 있는 이벤트 중복 처리나 실패 시 재처리를 보다 효율적으로 관리할 수 있어, 시스템의 신뢰성과 확장성을 더욱 강화할 수 있을거 같습니다.
 
