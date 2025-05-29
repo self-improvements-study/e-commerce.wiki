@@ -162,13 +162,13 @@
      */
     @Component
     @RequiredArgsConstructor
-    public class OrderEventKafkaPublisher implements OrderEventPublisher {
+    public class OrderEventExternalPublisher implements OrderEventPublisher {
 
         private final KafkaTemplate<String, Object> kafkaTemplate;
 
         @Override
         public void publish(OrderEvent.OrderCompleted event) {
-                kafkaTemplate.send("order-completed", String.valueOf(event.getId()), event);
+                kafkaTemplate.send("order.v1.completed", String.valueOf(event.getId()), event);
         }
     }
 ```
@@ -180,11 +180,9 @@
     @RequiredArgsConstructor
     public class OrderEventListener {
 
-        private final EventFlowManager eventFlowManager;
-        private final OrderService orderService;
         private final OrderExternalClient orderExternalClient;
 
-        @KafkaListener(topics = "order-completed", groupId = "e-commerce")
+        @KafkaListener(topics = "order.v1.completed")
         public void sendOrderDataByKafka(OrderEvent.OrderCompleted event, Acknowledgment ack) {
             // 외부 플랫폼 데이터 전송
             orderExternalClient.sendOrder(event);
